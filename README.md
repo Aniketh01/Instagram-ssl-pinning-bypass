@@ -54,9 +54,9 @@ unpinning. With it loaded, `i.instagram.com` / `graph.instagram.com` requests
 
 ## Supported Instagram versions
 
-| Instagram version | Status |
-|-------------------|--------|
-| 433.0.0.47.68 | ✅ Verified |
+| Instagram version | Status | APK |
+|-------------------|--------|-----|
+| 433.0.0.47.68 | ✅ Verified | [APKMirror](https://www.apkmirror.com/apk/instagram/instagram-instagram/instagram-433-0-0-47-68-release/) |
 
 Tested on Android 15 (arm64).
 
