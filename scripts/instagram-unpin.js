@@ -17,7 +17,9 @@
  *      carries the bulk of the Instagram API traffic (i.instagram.com,
  *      graph.instagram.com) and pins independently of the JVM trust store.
  *
- * Tested with Instagram 422.x and 433.x on Android 15 (arm64), Frida 16.7.x.
+ * Tested with Instagram 422.x and 433.x on Android 15 (arm64), on Frida 16.7.x
+ * and 17.x. On Frida 17 load it through the `frida` CLI, which bundles the Java
+ * bridge that raw scripts no longer get.
  *
  * FOR AUTHORISED SECURITY RESEARCH AND TESTING ONLY. Use exclusively on
  * devices and accounts you own or are explicitly permitted to test.
@@ -144,31 +146,62 @@
         return chosen;
     }
 
+    // Resolve TigonMNSServiceHolder, falling back to scanning every class loader.
+    // The default class factory loader often can't see the app's own classes
+    // early in startup even though the class is already loaded, so we look for a
+    // loader that can and bind a factory to it. Returns the usable class or null.
+    function resolveHolder() {
+        try {
+            return Java.use(TIGON_HOLDER);
+        } catch (e) {}
+        var found = null;
+        try {
+            Java.enumerateClassLoaders({
+                onMatch: function (loader) {
+                    if (found) return;
+                    try {
+                        var factory = Java.ClassFactory.get(loader);
+                        var klass = factory.use(TIGON_HOLDER);
+                        Java.classFactory.loader = loader; // make later Java.use() work too
+                        found = klass;
+                    } catch (e) {}
+                },
+                onComplete: function () {}
+            });
+        } catch (e) {}
+        return found;
+    }
+
+    // Returns true only if the initHybrid hook was actually installed. A return
+    // of false means "try again later" -- typically the class shows up in the
+    // loaded-class set a few ms before any class loader can resolve it.
     function patchTigon() {
+        var installed = false;
         Java.perform(function () {
-            try {
-                var Holder = Java.use(TIGON_HOLDER);
-                var ol = pickInitHybridOverload(Holder);
-
-                if (!ol) {
-                    Holder.initHybrid.overloads.forEach(function (o, i) {
-                        log('tigon: unmatched overload #' + i + ' (' +
-                            o.argumentTypes.map(function (a) { return a.className; }).join(', ') + ')');
-                    });
-                    log('tigon: no compatible initHybrid overload found');
-                    return;
-                }
-
-                ol.implementation = function () {
-                    var cfg = arguments[0];
-                    relaxTigonConfig(cfg);
-                    log('tigon: initHybrid intercepted, certificate handling relaxed');
-                    return ol.apply(this, arguments);
-                };
-            } catch (err) {
-                log('tigon: patch failed -> ' + err);
+            var Holder = resolveHolder();
+            if (!Holder) {
+                return; // not resolvable yet -> caller should retry
             }
+
+            var ol = pickInitHybridOverload(Holder);
+            if (!ol) {
+                Holder.initHybrid.overloads.forEach(function (o, i) {
+                    log('tigon: unmatched overload #' + i + ' (' +
+                        o.argumentTypes.map(function (a) { return a.className; }).join(', ') + ')');
+                });
+                log('tigon: no compatible initHybrid overload found');
+                return;
+            }
+
+            ol.implementation = function () {
+                var cfg = arguments[0];
+                relaxTigonConfig(cfg);
+                log('tigon: initHybrid intercepted, certificate handling relaxed');
+                return ol.apply(this, arguments);
+            };
+            installed = true;
         });
+        return installed;
     }
 
     function relaxTigonConfig(cfg) {
@@ -200,8 +233,11 @@
      * ------------------------------------------------------------------ */
     function installTigonOnce() {
         if (tigonPatched) return;
-        tigonPatched = true;
-        patchTigon();
+        // Only latch the guard once the hook is genuinely installed, so a failed
+        // early attempt (class not yet resolvable) doesn't block later retries.
+        if (patchTigon()) {
+            tigonPatched = true;
+        }
     }
 
     function triggerViaSoLoader() {
@@ -229,12 +265,16 @@
             } catch (e) {}
 
             if (present) {
-                log('tigon: holder class observed (poll #' + attempt + ')');
                 installTigonOnce();
-            } else if (attempt < 6000) {
-                setTimeout(function () { triggerViaPoll(attempt + 1); }, 4);
-            } else {
-                log('tigon: holder class never appeared');
+            }
+            // Keep polling until the hook is actually installed: the class can
+            // appear in the loaded set a few ms before Java.use() can resolve it.
+            if (!tigonPatched) {
+                if (attempt < 6000) {
+                    setTimeout(function () { triggerViaPoll(attempt + 1); }, 4);
+                } else {
+                    log('tigon: gave up waiting for TigonMNSServiceHolder');
+                }
             }
         });
     }

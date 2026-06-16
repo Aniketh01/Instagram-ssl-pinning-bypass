@@ -104,6 +104,25 @@ Spawn the app under Frida with the agent loaded:
 frida -U -f com.instagram.android -l scripts/instagram-unpin.js
 ```
 
+Run it in a normal terminal and quit with `quit` / Ctrl-D. (Don't keep it alive
+with `tail -f /dev/null | frida ...` — that pipe makes the Frida CLI abort at
+shutdown with `_enter_buffered_busy`, the "Python quit unexpectedly" dialog.)
+
+### Or use the runner (`run.py`)
+
+`run.py` loads the agent the right way and exits cleanly (no shutdown crash). It
+spawn-gates the load so the Tigon hook lands before `initHybrid`, checks the
+host/device Frida versions, and can set/clear the device proxy for you:
+
+```bash
+python3 run.py                              # spawn + load
+python3 run.py --proxy 192.168.1.17:8080    # also set the device proxy (cleared on exit)
+python3 run.py --attach                     # attach to a running app instead
+```
+
+It uses Frida's raw scripting API, which needs the global `Java` bridge, so run
+it on **Frida 16.x**. On 17.x use the `frida` CLI above (it bundles the bridge).
+
 Expected output on a clean launch:
 
 ```
