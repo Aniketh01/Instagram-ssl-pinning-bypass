@@ -48,8 +48,17 @@ unpinning. With it loaded, `i.instagram.com` / `graph.instagram.com` requests
     releases older than ~16.4 do not spawn reliably on recent Android.
   - The host Frida and the device `frida-server` versions **must match exactly**.
 - An intercepting proxy (examples below use mitmproxy).
-- A supported Instagram build. Verified on **422.x** and **433.x**; the Tigon
-  overload is matched by argument shape, so nearby versions are likely to work.
+- A supported Instagram build (see the table below).
+
+---
+
+## Supported Instagram versions
+
+| Instagram version | Status |
+|-------------------|--------|
+| 433.0.0.47.68 | ✅ Verified |
+
+Tested on Android 15 (arm64).
 
 ---
 

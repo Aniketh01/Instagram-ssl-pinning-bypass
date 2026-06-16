@@ -1,6 +1,8 @@
 /*
  * instagram-unpin.js
  *
+ * Author: Aniketh01
+ *
  * Frida agent that disables TLS certificate validation / pinning in the
  * Instagram Android app so HTTPS traffic can be inspected through an
  * intercepting proxy (mitmproxy, Burp, etc.).
