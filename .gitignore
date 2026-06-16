@@ -1,0 +1,47 @@
+# Captured traffic / proxy artifacts
+*.mitm
+*.har
+*.pcap
+*.pcapng
+flows*
+capture/
+
+# Downloaded binaries / APKs (do not redistribute)
+*.apk
+*.xapk
+*.apks
+*.aab
+frida-server*
+*.xz
+
+# Certificates / keys
+*.pem
+*.crt
+*.cer
+*.key
+*.p12
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Node (if frida-compile is used later)
+node_modules/
+package-lock.json
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Logs / scratch
+*.log
+tmp/
+scratch/
